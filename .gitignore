@@ -1,0 +1,5 @@
+telegram-bot/token.txt
+telegram-bot/data.json
+*.apk
+build/
+.gradle/

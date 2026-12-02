@@ -1,0 +1,109 @@
+"""Расчёт теплопотерь, теплопритоков, фанкоилов и теплового насоса.
+Тот же расчёт, что в приложении (index.html)."""
+
+CITIES = {"Ташкент": (-12, 40), "Самарканд": (-13, 38), "Бухара": (-12, 42), "Фергана": (-13, 39),
+          "Андижан": (-14, 39), "Наманган": (-13, 39), "Джизак": (-13, 41), "Карши": (-10, 42),
+          "Термез": (-6, 45), "Нукус": (-20, 41), "Ургенч": (-17, 41), "Навои": (-12, 41), "Гулистан": (-13, 41)}
+WALLS = [("Кирпич 38 см без утепления", 1.5), ("Кирпич 51 см без утепления", 1.2), ("Газоблок 30 см", 0.55),
+         ("Кирпич/блок + 5 см утеплителя", 0.5), ("Кирпич/блок + 10 см утеплителя", 0.3),
+         ("Сэндвич-панель 10 см", 0.4), ("Саман / старый дом", 1.3), ("Бетонная панель без утепления", 2.0)]
+WINS = [("Одинарное стекло", 5.0), ("Двойная деревянная рама", 2.8), ("Однокамерный стеклопакет", 2.7),
+        ("Двухкамерный стеклопакет", 1.8), ("Энергосберегающий стеклопакет", 1.2)]
+FLOORS = [("Отапливаемое снизу", 0), ("Грунт, без утепления", 0.4), ("Грунт, утеплён", 0.2),
+          ("Холодный подвал", 0.5)]
+ROOFS = [("Отапливаемое сверху", 0), ("Холодный чердак, без утепления", 1.2), ("Чердак/кровля утеплены", 0.3),
+         ("Плоская кровля без утепления", 1.5)]
+# название, надбавка зимой, солнце летом Вт/м² окна
+OR = [("С", 1.1, 60), ("СВ", 1.1, 150), ("В", 1.1, 250), ("ЮВ", 1.05, 250), ("Ю", 1, 200), ("ЮЗ", 1, 300),
+      ("З", 1.05, 350), ("СЗ", 1.1, 200), ("нет окон", 1, 0)]
+SHADE = [("Нет защиты", 1), ("Шторы / жалюзи", 0.65), ("Ролеты, козырёк, тень", 0.35)]
+WATER = [("45/40 °C", 1.0), ("50/45 °C", 1.2), ("35/30 °C", 0.6)]
+FC = [1.5, 2.0, 2.6, 3.4, 4.2, 5.2, 6.4, 8.0, 10.0]
+HP = [4, 6, 8, 9, 10, 12, 14, 16, 18, 20, 22, 25, 30, 35, 40, 45, 50, 60]
+
+
+def new_obj(name="Объект"):
+    return dict(name=name, city="Ташкент", tdes=-12, tsum=40, tin=21, tins=24, wall=0, winT=2, vent=0.5,
+                water=0, mode="hc", hpT="aw", dhw=4, rooms=[])
+
+
+def new_room(name="Комната"):
+    return dict(name=name, L=4, W=4, H=2.8, ext=1, win=2, orient=4, shade=1, floor=1, roof=2, ppl=2)
+
+
+def room(o, r):
+    L, W, H, ext = float(r["L"]), float(r["W"]), float(r["H"]), int(r["ext"])
+    A, V = L * W, L * W * H
+    length = [0, max(L, W), L + W, 2 * max(L, W) + min(L, W), 2 * (L + W)][ext]
+    win = min(float(r["win"]), length * H)
+    wall = max(0.0, length * H - win)
+    Uw, Uo = WALLS[o["wall"]][1], WINS[o["winT"]][1]
+    Uf, Ur, ori = FLOORS[r["floor"]][1], ROOFS[r["roof"]][1], OR[r["orient"]]
+    dT, dS = o["tin"] - o["tdes"], o["tsum"] - o["tins"]
+    add = (ori[1] if ext > 0 else 1) + (0.05 if ext >= 2 else 0)
+    heat = (Uw * wall + Uo * win) * dT * add + Uf * A * dT + Ur * A * dT + 0.34 * o["vent"] * V * dT
+    if o["mode"] == "h":
+        cool = 0.0
+    else:
+        cool = (win * ori[2] * SHADE[r["shade"]][1] + Uw * wall * (dS + 5) + Uo * win * dS
+                + Ur * A * (dS + 15) + r["ppl"] * 120 + A * 10 + 0.34 * o["vent"] * V * dS * 1.3)
+    hf = WATER[o["water"]][1]
+    need = max(cool, heat / hf) / 1000
+    units = 1
+    while need / units > FC[-1]:
+        units += 1
+    fc = next((c for c in FC if c >= need / units - 1e-9), None)
+    return dict(A=A, heat=max(0, heat) / 1000, cool=max(0, cool) / 1000, fc=fc, units=units)
+
+
+def total(o):
+    rs = [room(o, r) for r in o["rooms"]]
+    H = sum(x["heat"] for x in rs)
+    C = sum(x["cool"] for x in rs) * 0.85
+    A = sum(x["A"] for x in rs)
+    dhw = o["dhw"] * 0.25
+    t = o["tdes"]
+    if o["hpT"] == "gw":
+        der = 1
+    else:
+        der = 0.9 if t >= -7 else 0.75 if t >= -12 else 0.68 if t >= -15 else 0.6 if t >= -20 else 0.5
+    need = max((H + dhw) / der, C / 0.9)
+    hp = next((x for x in HP if x >= need), -(-need // 1))
+    return dict(rs=rs, H=H, C=C, A=A, dhw=dhw, der=der, need=need, hp=hp)
+
+
+def f(x, d=1):
+    return f"{x:,.{d}f}".replace(",", " ").replace(".", ",")
+
+
+def fc_name(x):
+    if x["fc"] is None:
+        return "—"
+    return (f"{x['units']} × " if x["units"] > 1 else "") + f(x["fc"]) + " кВт"
+
+
+def room_text(o, r):
+    x = room(o, r)
+    s = f"🏠 {r['name']}, {f(x['A'])} м²\nТеплопотери: {f(x['heat'], 2)} кВт ({f(x['heat'] * 1000 / (x['A'] or 1), 0)} Вт/м²)"
+    if o["mode"] == "hc":
+        s += f"\nТеплоприток: {f(x['cool'], 2)} кВт ({f(x['cool'] * 1000 / (x['A'] or 1), 0)} Вт/м²)"
+    return s + f"\nФанкоил: {fc_name(x)}"
+
+
+def report(o):
+    R = total(o)
+    L = [f"Объект: {o['name']}", f"Город: {o['city']}, зима {o['tdes']} °C, лето {o['tsum']} °C",
+         f"Стены: {WALLS[o['wall']][0]}; окна: {WINS[o['winT']][0]}", f"Площадь: {f(R['A'])} м²", "",
+         "Комнаты (тепло / холод / фанкоил):"]
+    for r, x in zip(o["rooms"], R["rs"]):
+        cool = "—" if o["mode"] == "h" else f(x["cool"], 2) + " кВт"
+        L.append(f"• {r['name']}, {f(x['A'])} м²: {f(x['heat'], 2)} кВт / {cool} / фанкоил {fc_name(x)}")
+    L += ["", f"Теплопотери дома: {f(R['H'])} кВт", f"ГВС: {f(R['dhw'])} кВт"]
+    if o["mode"] == "hc":
+        L.append(f"Холод: {f(R['C'])} кВт")
+    kind = "грунт–вода" if o["hpT"] == "gw" else "воздух–вода"
+    L.append(f"ТЕПЛОВОЙ НАСОС: {R['hp']:g} кВт ({kind}{', реверсивный' if o['mode'] == 'hc' else ''})")
+    if o["hpT"] == "aw" and o["tdes"] <= -15:
+        L.append("⚠ Сильный мороз: нужен низкотемпературный насос (EVI) или резервный ТЭН.")
+    L += ["", "Расчёт предварительный, мощности сверить с каталогом производителя."]
+    return "\n".join(L)

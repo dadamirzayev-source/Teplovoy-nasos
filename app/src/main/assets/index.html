@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Подбор теплового насоса и фанкоилов</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a site-visit worksheet for installers: fast, exact, thumb-friendly
+   IDEA: the measuring sheet a master fills room by room, with the total always visible
+   PICTURE: room cards each ending in a heat/cool/fancoil strip; a sticky total plate with the heat pump size
+   COLOUR and TYPE: frost blue band, warm orange for heat, blue for cooling, white sheet; Onest
+   LAYOUT: object settings, then rooms, sticky summary right on wide screens, fixed bottom bar on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1117);--ink:light-dark(#121821,#e8edf3);--mut:light-dark(#5a6573,#9aa6b4);--line:light-dark(#dfe5ec,#263040);--cold:light-dark(#0b6bc4,#4ea3f0);--coldf:light-dark(#e6f1fb,#11263b);--warm:light-dark(#d9531a,#ff8a4c);--warmf:light-dark(#fdeee5,#33200f);--card:light-dark(#f6f8fa,#151c26)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,12px)}
+.top{background:var(--cold);color:#fff}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,42px);line-height:1.05;margin:0;font-weight:800;text-wrap:balance}
+.top p{margin:6px 0 0;opacity:.92;max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);gap:28px;align-items:start}
+@media(max-width:960px){.grid{grid-template-columns:minmax(0,1fr)}body{padding-bottom:84px}}
+h2{font-size:22px;margin:0 0 12px;line-height:1.2}
+.box{border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:18px;background:var(--bg)}
+.fs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px 14px}
+.fs label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--warm);outline-offset:1px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.pri{background:var(--cold);border-color:var(--cold);color:#fff;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.room{border:1px solid var(--line);border-radius:16px;margin-bottom:14px;overflow:hidden}
+.rh{display:flex;gap:8px;align-items:center;padding:10px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+.rh input{font-weight:700;background:var(--bg)}
+.rh button{flex:none;padding:8px 12px}
+.rb{padding:12px}
+.out{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line)}
+.out div{padding:10px 12px}.out b{display:block;font-size:20px;white-space:nowrap}.out span{font-size:13px;color:var(--mut)}
+.out .h{background:var(--warmf)}.out .h b{color:var(--warm)}.out .c{background:var(--coldf)}.out .c b{color:var(--cold)}
+@media(max-width:420px){.out b{font-size:17px}}
+.sum{position:sticky;top:12px}
+.plate{border-radius:18px;overflow:hidden;border:1px solid var(--line)}
+.plate .hd{background:var(--ink);color:var(--bg);padding:16px}
+.plate .n{font-size:clamp(44px,6vw,60px);font-weight:800;line-height:1;white-space:nowrap}
+.plate .hd span{opacity:.75;font-size:14px}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:14px 16px;font-size:15px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;font-weight:700;text-align:right;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{color:var(--mut);font-weight:500}
+.note{color:var(--mut);font-size:14px;margin:8px 0 0}
+.warn{color:var(--warm);font-size:14px;margin:6px 0 0}
+.bar{display:none}
+@media(max-width:960px){.bar{display:flex;position:fixed;inset:auto 0 0 0;z-index:5;background:var(--ink);color:var(--bg);padding:10px 14px;gap:14px;align-items:center;justify-content:space-between}.bar b{font-size:20px}.bar a{color:var(--bg);font-weight:700}.sum{position:static}}
+textarea{width:100%;min-height:200px;font:14px/1.4 ui-monospace,monospace;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px}
+details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.del{color:var(--warm)}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>Подбор теплового насоса и фанкоилов на объекте</h1>
+<p>Задайте дом, затем внесите каждую комнату: размеры, наружные стены, окна, пол и потолок. Программа посчитает теплопотери и теплопритоки, подберёт фанкоил на каждую комнату и тепловой насос на весь дом.</p>
+</div></header>
+
+<main class="band"><div class="wrap grid">
+<div>
+<section class="box" aria-labelledby="h-obj">
+<h2 id="h-obj">Объект</h2>
+<div class="row" style="margin-bottom:12px">
+<select id="objSel" aria-label="Сохранённые объекты" style="flex:1 1 220px"></select>
+<button type="button" id="objNew">+ Новый объект</button>
+<button type="button" id="objDel" class="del">Удалить объект</button>
+</div>
+<div class="fs" id="objF"></div>
+<p class="note">Климат, U-значения и мощности фанкоилов — ориентировочные. Перед заказом сверьте с каталогом производителя.</p>
+</section>
+
+<h2>Комнаты</h2>
+<div id="rooms"></div>
+<div class="row" style="margin-bottom:24px">
+<button type="button" class="pri" id="addRoom">+ Добавить комнату</button>
+<select id="quick" aria-label="Быстро добавить"><option value="">Быстро: тип комнаты…</option></select>
+</div>
+
+<details class="box"><summary>Как считается</summary>
+<p class="note"><b>Тепло (зима):</b> стены и окна: U × площадь × (t в доме − t расчётная зимняя), с надбавкой на ориентацию: север, восток, северо-восток и северо-запад +10%, юго-восток и запад +5%, угловая комната +5%. Пол и потолок — по выбранному типу. Вентиляция: 0,34 × кратность × объём × Δt.</p>
+<p class="note"><b>Холод (лето):</b> солнце через окна по ориентации с учётом защиты от солнца, теплопередача стен (+5 °C на нагрев солнцем), кровли (+15 °C), окон, люди по 120 Вт, техника и освещение по 10 Вт/м², вентиляция ×1,3 на влагу.</p>
+<p class="note"><b>Фанкоил:</b> берётся наименьший типоразмер, у которого холодопроизводительность (вода 7/12) не меньше холода комнаты, а мощность нагрева при выбранной температуре воды — не меньше теплопотерь. <b>Насос:</b> суммарные теплопотери + ГВС, делённые на падение мощности воздушного насоса в мороз; холод — сумма по комнатам × 0,85 (не все комнаты на солнце одновременно).</p>
+</details>
+</div>
+
+<aside class="sum" id="sum" aria-live="polite">
+<div class="plate">
+<div class="hd"><span>Тепловой насос, номинал</span><div class="n" id="sHP">—</div><span id="sHPt"></span></div>
+<dl class="kv" id="sKV"></dl>
+</div>
+<div class="box" style="margin-top:16px">
+<h2>Фанкоилы</h2>
+<table><thead><tr><th>Комната</th><th>Тепло</th><th>Холод</th><th>Фанкоил</th></tr></thead><tbody id="sT"></tbody></table>
+<div id="sW"></div>
+</div>
+<div class="box">
+<div class="row"><button type="button" class="pri" id="copy">Копировать отчёт для клиента</button></div>
+<p class="note" id="copyMsg">Текст можно вставить в Telegram или WhatsApp.</p>
+<textarea id="rep" readonly hidden aria-label="Отчёт"></textarea>
+</div>
+</aside>
+</div></main>
+<div class="bar"><div><div style="font-size:13px;opacity:.75">Насос</div><b id="bHP">—</b></div><div><div style="font-size:13px;opacity:.75">Тепло / холод</div><b id="bTot">—</b></div><a href="#sum">Итог ↓</a></div>
+
+<script>{
+const $=id=>document.getElementById(id);
+const CITIES={"Ташкент":[-12,40],"Самарканд":[-13,38],"Бухара":[-12,42],"Фергана":[-13,39],"Андижан":[-14,39],"Наманган":[-13,39],"Джизак":[-13,41],"Карши":[-10,42],"Термез":[-6,45],"Нукус":[-20,41],"Ургенч":[-17,41],"Навои":[-12,41],"Гулистан":[-13,41]};
+const WALLS=[["Кирпич 38 см без утепления",1.5],["Кирпич 51 см без утепления",1.2],["Газоблок 30 см",0.55],["Кирпич/блок + 5 см утеплителя",0.5],["Кирпич/блок + 10 см утеплителя",0.3],["Сэндвич-панель 10 см",0.4],["Саман / старый дом",1.3],["Бетонная панель без утепления",2.0]];
+const WINS=[["Одинарное стекло",5.0],["Двойная деревянная рама",2.8],["Однокамерный стеклопакет",2.7],["Двухкамерный стеклопакет",1.8],["Энергосберегающий стеклопакет",1.2]];
+const FLOORS=[["Отапливаемое помещение снизу",0],["Пол на грунте, без утепления",0.4],["Пол на грунте, утеплён",0.2],["Над холодным подвалом",0.5]];
+const ROOFS=[["Отапливаемое помещение сверху",0],["Холодный чердак, без утепления",1.2],["Чердак/кровля утеплены",0.3],["Плоская кровля без утепления",1.5]];
+const OR=[["С",1.1,60],["СВ",1.1,150],["В",1.1,250],["ЮВ",1.05,250],["Ю",1,200],["ЮЗ",1,300],["З",1.05,350],["СЗ",1.1,200],["нет окон",1,0]];
+const SHADE=[["Нет защиты",1],["Шторы / жалюзи внутри",0.65],["Ролеты, козырёк, тень",0.35]];
+const WATER=[["45/40 °C (тепловой насос)",1.0],["50/45 °C",1.2],["35/30 °C",0.6]];
+const FC=[1.5,2.0,2.6,3.4,4.2,5.2,6.4,8.0,10.0];
+const HP=[4,6,8,9,10,12,14,16,18,20,22,25,30,35,40,45,50,60];
+const QUICK=[["Гостиная",6,4.5,1,4.5],["Спальня",4,3.5,1,2.2],["Детская",3.5,3.2,1,1.8],["Кухня",4,3,1,1.5],["Кабинет",3.5,3,1,1.5],["Санузел",2.5,2,1,0.5],["Коридор/холл",5,2,0,0]];
+const newRoom=(name="Комната",L=4,W=4,ext=1,win=2)=>({id:Date.now()+Math.random(),name,L,W,H:2.8,ext,win,or:4,shade:1,floor:1,roof:2,ppl:2});
+const newObj=n=>({id:Date.now(),name:"Объект "+n,city:"Ташкент",tdes:-12,tsum:40,tin:21,tins:24,wall:0,winT:2,vent:0.5,water:0,mode:"hc",hpT:"aw",dhw:4,rooms:[newRoom("Гостиная",6,4.5,1,4.5),newRoom("Спальня",4,3.5,1,2.2)]});
+let db;try{db=JSON.parse(localStorage.getItem("hp-site")||"null")}catch(e){}
+if(!db||!db.objs||!db.objs.length)db={cur:0,objs:[newObj(1)]};
+let o=db.objs[db.cur]||db.objs[0];
+const save=()=>{try{localStorage.setItem("hp-site",JSON.stringify(db))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const nf=(x,d=1)=>Number.isFinite(x)?x.toLocaleString("ru-RU",{maximumFractionDigits:d,minimumFractionDigits:d}):"—";
+const opts=(arr,v)=>arr.map((a,i)=>`<option value="${i}"${+v===i?" selected":""}>${esc(a[0])}${a[1]!==undefined&&typeof a[1]==="number"&&arr!==OR&&arr!==SHADE&&arr!==WATER?` (U ${a[1]})`:""}</option>`).join("");
+const num=(k,l,v,st=1)=>`<label>${l}<input type="number" inputmode="decimal" step="${st}" data-k="${k}" value="${esc(v)}"></label>`;
+const sel=(k,l,arr,v)=>`<label>${l}<select data-k="${k}">${opts(arr,v)}</select></label>`;
+
+function objForm(){
+ $("objSel").innerHTML=db.objs.map((x,i)=>`<option value="${i}"${x===o?" selected":""}>${esc(x.name)}</option>`).join("");
+ $("objF").innerHTML=`<label>Название / адрес<input data-k="name" value="${esc(o.name)}"></label>
+ <label>Город<select data-k="city">${Object.keys(CITIES).map(c=>`<option${c===o.city?" selected":""}>${c}</option>`).join("")}<option${o.city==="Другой"?" selected":""}>Другой</option></select></label>
+ ${num("tdes","Зима расчётная, °C",o.tdes)}${num("tsum","Лето расчётная, °C",o.tsum)}
+ ${num("tin","В доме зимой, °C",o.tin)}${num("tins","В доме летом, °C",o.tins)}
+ ${sel("wall","Стены",WALLS,o.wall)}${sel("winT","Окна",WINS,o.winT)}
+ ${num("vent","Воздухообмен, раз/ч",o.vent,0.1)}${sel("water","Вода в фанкоилах зимой",WATER,o.water)}
+ <label>Режим<select data-k="mode"><option value="hc"${o.mode==="hc"?" selected":""}>Отопление + охлаждение</option><option value="h"${o.mode==="h"?" selected":""}>Только отопление</option></select></label>
+ <label>Тип насоса<select data-k="hpT"><option value="aw"${o.hpT==="aw"?" selected":""}>Воздух–вода</option><option value="gw"${o.hpT==="gw"?" selected":""}>Грунт–вода</option></select></label>
+ ${num("dhw","Жильцов для ГВС (0 — без)",o.dhw)}`;
+}
+function roomsForm(){
+ $("rooms").innerHTML=o.rooms.map((r,i)=>`<div class="room" data-i="${i}">
+ <div class="rh"><input data-r="name" value="${esc(r.name)}" aria-label="Название комнаты"><button type="button" data-a="dup" title="Копировать">Копия</button><button type="button" data-a="del" class="del">${r._d?"Точно?":"Удалить"}</button></div>
+ <div class="rb fs">${rn("L","Длина, м",r.L,0.1)}${rn("W","Ширина, м",r.W,0.1)}${rn("H","Высота, м",r.H,0.1)}
+ <label>Наружных стен<select data-r="ext">${[0,1,2,3,4].map(n=>`<option${+r.ext===n?" selected":""}>${n}</option>`).join("")}</select></label>
+ ${rn("win","Окна + двери, м²",r.win,0.1)}${rs("or","Окна выходят на",OR,r.or)}${rs("shade","Защита от солнца",SHADE,r.shade)}
+ ${rs("floor","Снизу",FLOORS,r.floor)}${rs("roof","Сверху",ROOFS,r.roof)}${rn("ppl","Людей",r.ppl)}</div>
+ <div class="out" id="o${i}"></div></div>`).join("");
+}
+const rn=(k,l,v,st=1)=>`<label>${l}<input type="number" inputmode="decimal" step="${st}" data-r="${k}" value="${esc(v)}"></label>`;
+const rs=(k,l,arr,v)=>`<label>${l}<select data-r="${k}">${arr.map((a,i)=>`<option value="${i}"${+v===i?" selected":""}>${esc(a[0])}</option>`).join("")}</select></label>`;
+
+function room(r){
+ const n=x=>parseFloat(x)||0,L=n(r.L),W=n(r.W),H=n(r.H),A=L*W,V=A*H,ext=+r.ext;
+ const len=[0,Math.max(L,W),L+W,2*Math.max(L,W)+Math.min(L,W),2*(L+W)][ext];
+ const win=Math.min(n(r.win),len*H),wall=Math.max(0,len*H-win);
+ const Uw=WALLS[o.wall][1],Uo=WINS[o.winT][1],Uf=FLOORS[r.floor][1],Ur=ROOFS[r.roof][1],ori=OR[r.or];
+ const dT=n(o.tin)-n(o.tdes),dS=n(o.tsum)-n(o.tins);
+ const add=(ext>0?ori[1]:1)+(ext>=2?0.05:0);
+ const heat=(Uw*wall+Uo*win)*dT*add+Uf*A*dT+Ur*A*dT+0.34*n(o.vent)*V*dT;
+ const cool=o.mode==="h"?0:win*ori[2]*SHADE[r.shade][1]+Uw*wall*(dS+5)+Uo*win*dS+Ur*A*(dS+15)+n(r.ppl)*120+A*10+0.34*n(o.vent)*V*dS*1.3;
+ const hf=WATER[o.water][1],need=Math.max(cool,heat/hf)/1000;
+ let units=1;while(need/units>FC[FC.length-1])units++;
+ const fc=FC.find(c=>c>=need/units-1e-9);
+ return{A,heat:Math.max(0,heat)/1000,cool:Math.max(0,cool)/1000,fc,units,hf};
+}
+const fcName=(x)=>x.fc===undefined?"—":(x.units>1?x.units+" × ":"")+nf(x.fc)+" кВт";
+function calc(){
+ const rs=o.rooms.map(room);
+ const H=rs.reduce((s,x)=>s+x.heat,0),C=rs.reduce((s,x)=>s+x.cool,0)*0.85,A=rs.reduce((s,x)=>s+x.A,0);
+ const dhw=(parseFloat(o.dhw)||0)*0.25,t=parseFloat(o.tdes);
+ const der=o.hpT==="gw"?1:t>=-7?0.9:t>=-12?0.75:t>=-15?0.68:t>=-20?0.6:0.5;
+ const need=Math.max((H+dhw)/der,C/0.9);
+ const hp=HP.find(x=>x>=need)||Math.ceil(need);
+ return{rs,H,C,A,dhw,der,need,hp};
+}
+function render(){
+ const R=calc();
+ R.rs.forEach((x,i)=>{const e=$("o"+i);if(e)e.innerHTML=`<div class="h"><span>Теплопотери</span><b>${nf(x.heat,2)} кВт</b><span>${nf(x.heat*1000/(x.A||1),0)} Вт/м²</span></div><div class="c"><span>Теплоприток</span><b>${o.mode==="h"?"—":nf(x.cool,2)+" кВт"}</b><span>${o.mode==="h"?"":nf(x.cool*1000/(x.A||1),0)+" Вт/м²"}</span></div><div><span>Фанкоил</span><b>${fcName(x)}</b><span>по холоду 7/12</span></div>`});
+ $("sHP").textContent=R.hp+" кВт";
+ $("sHPt").textContent=(o.hpT==="gw"?"грунт–вода":"воздух–вода")+(o.mode==="hc"?", реверсивный":"");
+ const kv=[["Площадь",nf(R.A,1)+" м²"],["Теплопотери дома",nf(R.H,1)+" кВт"],["ГВС",nf(R.dhw,1)+" кВт"],["Холод (×0,85)",o.mode==="h"?"—":nf(R.C,1)+" кВт"],["Мощность насоса в мороз",o.hpT==="gw"?"100%":Math.round(R.der*100)+"% от номинала"],["Требуется номинал",nf(R.need,1)+" кВт"],["Фанкоилов",R.rs.reduce((s,x)=>s+(x.fc?x.units:0),0)+" шт."]];
+ $("sKV").innerHTML=kv.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join("");
+ $("sT").innerHTML=R.rs.map((x,i)=>`<tr><td>${esc(o.rooms[i].name)}</td><td>${nf(x.heat,2)}</td><td>${o.mode==="h"?"—":nf(x.cool,2)}</td><td>${fcName(x)}</td></tr>`).join("");
+ const w=[];
+ if(o.hpT==="aw"&&parseFloat(o.tdes)<=-15)w.push("Сильный мороз: нужен низкотемпературный насос (EVI) или резервный электроТЭН.");
+ if(R.rs.some(x=>x.units>1))w.push("В некоторых комнатах нужно 2 и более фанкоилов.");
+ if(o.water==2)w.push("При воде 35/30 °C фанкоилы греют слабо: обычно нужен тёплый пол.");
+ $("sW").innerHTML=w.map(t=>`<p class="warn">${esc(t)}</p>`).join("");
+ $("bHP").textContent=R.hp+" кВт";
+ $("bTot").textContent=nf(R.H,1)+" / "+(o.mode==="h"?"—":nf(R.C,1))+" кВт";
+ save();return R;
+}
+function report(){
+ const R=calc(),L=[`Объект: ${o.name}`,`Город: ${o.city}, зима ${o.tdes} °C, лето ${o.tsum} °C`,`Стены: ${WALLS[o.wall][0]}; окна: ${WINS[o.winT][0]}`,`Площадь: ${nf(R.A,1)} м²`,"",
+ "Комнаты (тепло / холод / фанкоил):"];
+ R.rs.forEach((x,i)=>L.push(`• ${o.rooms[i].name}, ${nf(x.A,1)} м²: ${nf(x.heat,2)} кВт / ${o.mode==="h"?"—":nf(x.cool,2)+" кВт"} / фанкоил ${fcName(x)}`));
+ L.push("",`Теплопотери дома: ${nf(R.H,1)} кВт`,`ГВС: ${nf(R.dhw,1)} кВт`);
+ if(o.mode==="hc")L.push(`Холод: ${nf(R.C,1)} кВт`);
+ L.push(`ТЕПЛОВОЙ НАСОС: ${R.hp} кВт (${o.hpT==="gw"?"грунт–вода":"воздух–вода"}${o.mode==="hc"?", реверсивный":""})`,"","Расчёт предварительный, мощности сверить с каталогом производителя.");
+ return L.join("\n");
+}
+function full(){objForm();roomsForm();render()}
+$("objF").addEventListener("input",e=>{const k=e.target.dataset.k;if(!k)return;let v=e.target.value;
+ if(["wall","winT","water"].includes(k))v=+v;o[k]=v;
+ if(k==="city"&&CITIES[v]){[o.tdes,o.tsum]=CITIES[v];objForm()}
+ if(k==="tdes"||k==="tsum"){o.city="Другой";e.target.closest("form,#objF").querySelector('[data-k=city]').value="Другой"}
+ if(k==="name")$("objSel").options[db.cur].textContent=v;
+ render()});
+$("rooms").addEventListener("input",e=>{const k=e.target.dataset.r,c=e.target.closest(".room");if(!k||!c)return;const r=o.rooms[+c.dataset.i];
+ r[k]=["or","shade","floor","roof","ext"].includes(k)?+e.target.value:e.target.value;render()});
+$("rooms").addEventListener("click",e=>{const a=e.target.dataset.a,c=e.target.closest(".room");if(!a||!c)return;const i=+c.dataset.i,r=o.rooms[i];
+ if(a==="dup"){o.rooms.splice(i+1,0,{...r,id:Date.now(),name:r.name+" (копия)",_d:false})}
+ if(a==="del"){if(r._d)o.rooms.splice(i,1);else{r._d=true;setTimeout(()=>{r._d=false;roomsForm();render()},3000)}}
+ roomsForm();render()});
+$("addRoom").addEventListener("click",()=>{o.rooms.push(newRoom("Комната "+(o.rooms.length+1)));roomsForm();render();const l=document.querySelectorAll(".room");l[l.length-1].querySelector("input").focus()});
+$("quick").innerHTML+=QUICK.map((q,i)=>`<option value="${i}">${q[0]}</option>`).join("");
+$("quick").addEventListener("change",e=>{const q=QUICK[+e.target.value];if(!q)return;o.rooms.push(newRoom(...q));e.target.value="";roomsForm();render()});
+$("objSel").addEventListener("change",e=>{db.cur=+e.target.value;o=db.objs[db.cur];full()});
+$("objNew").addEventListener("click",()=>{const x=newObj(db.objs.length+1);x.rooms=[newRoom()];db.objs.push(x);db.cur=db.objs.length-1;o=x;full()});
+let delArm=false;
+$("objDel").addEventListener("click",e=>{if(!delArm){delArm=true;e.target.textContent="Точно удалить?";setTimeout(()=>{delArm=false;e.target.textContent="Удалить объект"},3000);return}
+ delArm=false;e.target.textContent="Удалить объект";db.objs.splice(db.cur,1);if(!db.objs.length)db.objs.push(newObj(1));db.cur=0;o=db.objs[0];full()});
+if(window.Android){$("copy").textContent="Отправить отчёт клиенту";$("copyMsg").textContent="Откроется выбор: Telegram, WhatsApp, SMS…"}
+$("copy").addEventListener("click",async()=>{const t=report(),ta=$("rep");ta.value=t;
+ if(window.Android&&window.Android.share){window.Android.share(t);return}
+ try{await navigator.clipboard.writeText(t);$("copyMsg").textContent="Скопировано. Вставьте в мессенджер.";ta.hidden=true}
+ catch(err){ta.hidden=false;ta.focus();ta.select();$("copyMsg").textContent="Выделите текст ниже и скопируйте вручную."}});
+full();
+}</script>
+</body>
+</html>
