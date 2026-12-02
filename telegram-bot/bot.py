@@ -67,7 +67,63 @@ def send(chat, text, buttons=None):
 
 
 QMENU = [[("⚡ Новый быстрый расчёт", "m:quick")], [("🏠 Подробно по комнатам", "m:new")]]
-START = [[("⚡ Быстрый расчёт: дом целиком", "m:quick")], [("🏠 Подробно по комнатам", "m:new")]]
+START = [[("⚡ Быстрый расчёт: дом целиком", "m:quick")], [("🌀 Фанкоилы: мощность и стоимость", "m:fc")],
+         [("🏠 Подробно по комнатам", "m:new")]]
+FMENU = [[("🌀 Новый расчёт фанкоилов", "m:fc")], [("💲 Мои цены", "m:prices"), ("⚡ Расчёт дома", "m:quick")]]
+PRICE_HELP = ("Чтобы поменять цены, отправьте одним сообщением, например:\n"
+              "/prices 1.5=180 2=200 2.6=230 3.4=260 4.2=300 5.2=340 6.4=400 8=480 10=560 монтаж=50 валюта=$\n"
+              "Можно менять только часть, например: /prices 2.6=250 монтаж=70\n"
+              "Цена — за один фанкоил без монтажа. Монтаж — за один фанкоил.")
+
+
+def prices_of(u):
+    p = dict(C.DEFAULT_PRICES)
+    p.update(u.get("prices") or {})
+    p["_user"] = set((u.get("prices") or {}).keys())
+    return p
+
+
+def prices_text(u):
+    p = prices_of(u)
+    rows = [f"{float(k):g} кВт — {float(v):,.0f} {p['cur']}".replace(",", " ")
+            + ("" if k in p["_user"] else " (пример)") for k, v in p.items() if k[0].isdigit()]
+    head = "Ваши цены:" if u.get("prices") else "Цены по умолчанию (примерные):"
+    return head + "\n" + "\n".join(rows) + f"\nМонтаж — {float(p['mount']):,.0f} {p['cur']} за шт.".replace(",", " ") + "\n\n" + PRICE_HELP
+
+
+def set_prices(u, text):
+    p = u.setdefault("prices", {})
+    bad = []
+    for tok in text.split()[1:]:
+        if "=" not in tok:
+            bad.append(tok); continue
+        k, v = tok.split("=", 1)
+        k = k.strip().lower()
+        if k in ("валюта", "val", "cur"):
+            p["cur"] = v.strip()[:6]; continue
+        try:
+            val = float(v.replace(",", "."))
+        except ValueError:
+            bad.append(tok); continue
+        if k in ("монтаж", "montaj", "mount"):
+            p["mount"] = val
+        else:
+            try:
+                kk = f"{float(k.replace(',', '.')):.1f}"
+            except ValueError:
+                bad.append(tok); continue
+            if kk not in C.DEFAULT_PRICES:
+                bad.append(tok); continue
+            p[kk] = val
+    p["custom"] = True
+    save()
+    return bad
+
+
+def start_fc(chat, u):
+    u["step"] = "fins"; save()
+    send(chat, "Расчёт фанкоилов. Какое утепление дома?",
+         [[(f"{n} (~{qc} Вт/м²)", f"s:fins:{i}")] for i, (n, qc, _) in enumerate(C.FC_LEVELS)])
 MENU = [[("➕ Добавить комнату", "m:add"), ("📋 Итог", "m:sum")],
         [("↩ Удалить последнюю", "m:undo"), ("🆕 Новый объект", "m:new")]]
 
@@ -142,6 +198,18 @@ def next_step(chat, u, st, val):
         if len(a) != 2:
             return "Нужно два числа, например: -15 42"
         o["tdes"], o["tsum"] = float(a[0]), float(a[1]); u["step"] = "qA" if u.get("quick") else "wall"
+    elif st == "fins":
+        u["flevel"] = int(val); u["step"] = "frooms"; save()
+        send(chat, "Напишите комнаты и размеры, каждую с новой строки или через запятую с пробелом:\n"
+                   "Зал 6x5\nСпальня 4x3,5\nКухня 12\n(одно число — это площадь в м²)")
+        return None
+    elif st == "frooms":
+        rooms = C.parse_rooms(val)
+        if not rooms:
+            return "Не нашёл размеры. Пример: Зал 6x5, Спальня 4x3,5"
+        u["step"] = "fdone"; save()
+        send(chat, C.fc_rooms_report(u.get("flevel", 1), rooms, prices_of(u)), FMENU)
+        return None
     elif st in ("qA", "qB", "qwin"):
         v = num(val)
         if v <= 0 and st != "qwin":
@@ -220,7 +288,14 @@ def handle_text(chat, text):
     if t == "/start":
         return send(chat, "Здравствуйте! Я подберу тепловой насос и фанкоилы.\n"
                           "Быстрый расчёт — 6 вопросов про дом целиком. Подробный — по каждой комнате.\n"
-                          "Команды: /quick — быстрый, /rooms — по комнатам, /result — итог, /undo — удалить комнату.", START)
+                          "Команды: /quick — расчёт дома, /fc — фанкоилы и стоимость, /prices — цены, /rooms — по комнатам.", START)
+    if t.startswith("/prices"):
+        if len(t.split()) == 1:
+            return send(chat, prices_text(u))
+        bad = set_prices(u, t)
+        return send(chat, ("Не понял: " + " ".join(bad) + "\n\n" if bad else "Сохранено ✅\n\n") + prices_text(u), FMENU)
+    if t in ("/fc", "/fankoil"):
+        return start_fc(chat, u)
     if t == "/quick":
         return start_quick(chat, u)
     if t in ("/new", "/rooms"):
@@ -228,14 +303,14 @@ def handle_text(chat, text):
     if t == "/help":
         return send(chat, "Отвечайте на вопросы кнопками или числами. Дробные числа — через запятую или точку.\n"
                           "Расчёт предварительный: мощности фанкоилов и насоса сверяйте с каталогом.")
-    if u.get("obj") is None:
+    if u.get("obj") is None and u.get("step") not in ("frooms", "fins", "fdone"):
         return send(chat, "Выберите расчёт:", START)
     if t == "/result":
         return menu_action(chat, u, "sum")
     if t == "/undo":
         return menu_action(chat, u, "undo")
     st = u.get("step")
-    if st in ("name", "temps", "rname", "size", "win", "dhw", "qA", "qB", "qwin", "qfl"):
+    if st in ("name", "temps", "rname", "size", "win", "dhw", "qA", "qB", "qwin", "qfl", "frooms"):
         try:
             err = next_step(chat, u, st, t)
         except ValueError:
@@ -244,6 +319,8 @@ def handle_text(chat, text):
             send(chat, err)
     elif st == "menu":
         send(chat, "Выберите действие:", MENU)
+    elif st == "fdone":
+        send(chat, "Выберите:", FMENU)
     elif st == "qdone":
         send(chat, "Выберите:", QMENU)
     else:
@@ -253,6 +330,10 @@ def handle_text(chat, text):
 def menu_action(chat, u, a):
     if a == "quick":
         return start_quick(chat, u)
+    if a == "fc":
+        return start_fc(chat, u)
+    if a == "prices":
+        return send(chat, prices_text(u))
     if a == "new":
         return start_obj(chat, u)
     o = u["obj"]
@@ -277,7 +358,7 @@ def handle_cb(cb):
     api("answerCallbackQuery", callback_query_id=cb["id"])
     u = users.setdefault(str(chat), {"step": None, "obj": None, "room": None})
     parts = cb.get("data", "").split(":", 2)
-    if parts[0] == "m" and (u.get("obj") or parts[1] in ("quick", "new")):
+    if parts[0] == "m" and (u.get("obj") or parts[1] in ("quick", "new", "fc", "prices")):
         return menu_action(chat, u, parts[1])
     if parts[0] == "s" and len(parts) == 3 and u.get("step") == parts[1]:
         # убрать кнопки у отвеченного вопроса

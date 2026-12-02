@@ -164,3 +164,72 @@ def house_report(o, A, B, floors, win):
         L.append("⚠ Сильный мороз: нужен низкотемпературный насос (EVI) или резервный ТЭН.")
     L += ["", "Быстрый расчёт для оценки. Точный подбор фанкоилов — по комнатам (/rooms)."]
     return "\n".join(L)
+
+
+# ---------- Фанкоилы по комнатам: мощность, количество, стоимость ----------
+import re
+
+# уровень утепления: (название, холод Вт/м², тепло Вт/м²)  — при высоте потолка до 3 м
+FC_LEVELS = [("Хорошее утепление", 80, 60), ("Среднее", 100, 85), ("Плохое / без утепления", 130, 120)]
+# Примерные цены за фанкоил с монтажом не включённым. Замените своими командой /prices
+DEFAULT_PRICES = {"cur": "$", "mount": 50,
+                  "1.5": 180, "2.0": 200, "2.6": 230, "3.4": 260, "4.2": 300,
+                  "5.2": 340, "6.4": 400, "8.0": 480, "10.0": 560}
+
+
+def parse_rooms(text):
+    """'Зал 6x5, спальня 4x3.5, 20' -> [(имя, площадь)]"""
+    out = []
+    for i, part in enumerate(re.split(r"[;\n]+|,\s+", text)):
+        part = part.strip()
+        if not part:
+            continue
+        nums = [float(x.replace(",", ".")) for x in re.findall(r"\d+(?:[.,]\d+)?", part)]
+        name = re.sub(r"[\d.,xхX×*\s]+$", "", part).strip(" :-") or f"Комната {len(out) + 1}"
+        if len(nums) >= 2:
+            area = nums[-2] * nums[-1]
+        elif len(nums) == 1:
+            area = nums[0]
+        else:
+            continue
+        if area > 0:
+            out.append((name[:30], area))
+    return out
+
+
+def fc_pick(kw):
+    units = 1
+    while kw / units > FC[-1]:
+        units += 1
+    return units, next(c for c in FC if c >= kw / units - 1e-9)
+
+
+def fc_rooms_report(level, rooms, prices):
+    name, qc, qh = FC_LEVELS[level]
+    cur = prices.get("cur", "$")
+    L = [f"🌀 Фанкоилы — {name.lower()} ({qc} Вт/м² холод, {qh} Вт/м² тепло)", ""]
+    count, total_area, sum_kw = {}, 0, 0
+    for nm, a in rooms:
+        kw = max(a * qc, a * qh) / 1000
+        n, size = fc_pick(kw)
+        count[size] = count.get(size, 0) + n
+        total_area += a; sum_kw += kw
+        L.append(f"• {nm}, {f(a)} м² → {f(kw, 2)} кВт → {(str(n) + ' × ') if n > 1 else ''}{f(size)} кВт")
+    L += ["", "Итого:"]
+    m = lambda x: f"{x:,.0f}".replace(",", " ") + f" {cur}"
+    equip, pcs = 0, 0
+    for size in sorted(count):
+        n = count[size]
+        price = float(prices.get(f"{size:.1f}", 0))
+        equip += n * price; pcs += n
+        mark = "" if "_user" not in prices or f"{size:.1f}" in prices["_user"] else " (пример)"
+        if mark and prices.get("cur") != DEFAULT_PRICES["cur"]:
+            price, mark = 0, " (цена не задана!)"
+        L.append(f"  {f(size)} кВт × {n} шт. × {m(price)}{mark} = {m(n * price)}")
+    mp = float(prices.get("mount", 0)); mount = pcs * mp
+    L += [f"Фанкоилов: {pcs} шт., площадь {f(total_area)} м², нагрузка {f(sum_kw)} кВт",
+          f"Оборудование: {m(equip)}",
+          f"Монтаж: {pcs} × {m(mp)} = {m(mount)}",
+          f"💰 ВСЕГО: {m(equip + mount)}", "",
+          "Цены — ваши из /prices. «(пример)» — цена не задана, стоит примерная." if prices.get("custom") else "⚠ Цены примерные. Задайте свои: /prices"]
+    return "\n".join(L)
