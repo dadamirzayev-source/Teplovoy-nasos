@@ -204,9 +204,9 @@ def fc_pick(kw):
     return units, next(c for c in FC if c >= kw / units - 1e-9)
 
 
-def fc_rooms_report(level, rooms, prices):
+def fc_rooms_report(level, rooms, prices=None):
+    """Мощность и количество фанкоилов по комнатам (без цен)."""
     name, qc, qh = FC_LEVELS[level]
-    cur = prices.get("cur", "$")
     L = [f"🌀 Фанкоилы — {name.lower()} ({qc} Вт/м² холод, {qh} Вт/м² тепло)", ""]
     count, total_area, sum_kw = {}, 0, 0
     for nm, a in rooms:
@@ -214,25 +214,9 @@ def fc_rooms_report(level, rooms, prices):
         n, size = fc_pick(kw)
         count[size] = count.get(size, 0) + n
         total_area += a; sum_kw += kw
-        L.append(f"• {nm}, {f(a)} м² → {f(kw, 2)} кВт → {(str(n) + ' × ') if n > 1 else ''}{f(size)} кВт")
-    L += ["", "Итого:"]
-    m = lambda x: f"{x:,.0f}".replace(",", " ") + f" {cur}"
-    equip, pcs = 0, 0
+        L.append(f"• {nm}, {f(a)} м² → {f(kw, 2)} кВт → фанкоил {(str(n) + ' × ') if n > 1 else ''}{f(size)} кВт")
+    L += ["", "Итого фанкоилов:"]
     for size in sorted(count):
-        n = count[size]
-        price = float(prices.get(f"{size:.1f}", 0))
-        mark = "" if "_user" not in prices or f"{size:.1f}" in prices["_user"] else " (пример)"
-        if mark and prices.get("cur") != DEFAULT_PRICES["cur"]:
-            price, mark = 0, " (цена не задана!)"
-        equip += n * price; pcs += n
-        L.append(f"  {f(size)} кВт × {n} шт. × {m(price)}{mark} = {m(n * price)}")
-    mp = float(prices.get("mount", 0))
-    if "_user" in prices and "mount" not in prices["_user"] and prices.get("cur") != DEFAULT_PRICES["cur"]:
-        mp = 0
-    mount = pcs * mp
-    L += [f"Фанкоилов: {pcs} шт., площадь {f(total_area)} м², нагрузка {f(sum_kw)} кВт",
-          f"Оборудование: {m(equip)}",
-          f"Монтаж: {pcs} × {m(mp)} = {m(mount)}",
-          f"💰 ВСЕГО: {m(equip + mount)}", "",
-          "Цены — ваши из /prices. «(пример)» — цена не задана, стоит примерная." if prices.get("custom") else "⚠ Цены примерные. Задайте свои: /prices"]
+        L.append(f"  {f(size)} кВт — {count[size]} шт.")
+    L += [f"Всего: {sum(count.values())} шт. на {f(total_area)} м², нагрузка {f(sum_kw)} кВт"]
     return "\n".join(L)
