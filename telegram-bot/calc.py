@@ -140,7 +140,7 @@ def house(o, A, B, floors, win):
     # фанкоилы: примерно один на 25 м², одинаковые
     hf = WATER[o["water"]][1]
     per = max(cool, heat / hf)
-    n = max(1, round(S / FC_AREA))
+    n = max(1, int(S / FC_AREA + 0.5))
     while per / n > FC[-1]:
         n += 1
     fc = next(c for c in FC if c >= per / n - 1e-9)

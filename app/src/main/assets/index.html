@@ -59,15 +59,64 @@ th{color:var(--mut);font-weight:500}
 textarea{width:100%;min-height:200px;font:14px/1.4 ui-monospace,monospace;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px}
 details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .del{color:var(--warm)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;padding:12px max(4vw,12px) 0;max-width:1240px;margin:0 auto}
+.tabs button{flex:1 1 150px;font-weight:700;border-radius:12px}
+.tabs button[aria-selected=true]{background:var(--cold);border-color:var(--cold);color:#fff}
+[hidden]{display:none!important}
+.qgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:28px;align-items:start}
+@media(max-width:860px){.qgrid{grid-template-columns:minmax(0,1fr)}}
+textarea.rooms{min-height:180px;font:16px/1.5 Onest,system-ui,sans-serif;resize:vertical}
+.fcl{display:grid;gap:4px}.fcl div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.fcl b{white-space:nowrap}
 </style>
 </head>
 <body>
 <header class="band top"><div class="wrap">
-<h1>Подбор теплового насоса и фанкоилов на объекте</h1>
-<p>Задайте дом, затем внесите каждую комнату: размеры, наружные стены, окна, пол и потолок. Программа посчитает теплопотери и теплопритоки, подберёт фанкоил на каждую комнату и тепловой насос на весь дом.</p>
+<h1>Тепло-Подбор: насос и фанкоилы на объекте</h1>
+<p>Три расчёта: быстрый для всего дома, фанкоилы по размерам комнат и подробный по каждой комнате с окнами и стенами.</p>
 </div></header>
+<nav class="tabs" role="tablist">
+<button type="button" role="tab" data-m="mQuick">Дом целиком</button>
+<button type="button" role="tab" data-m="mFc">Фанкоилы</button>
+<button type="button" role="tab" data-m="mRooms">Подробно по комнатам</button>
+</nav>
 
-<main class="band"><div class="wrap grid">
+<main class="band" id="mQuick" hidden><div class="wrap qgrid">
+<section class="box"><h2>Дом целиком</h2>
+<div class="fs">
+<label>Город<select id="qCity"></select></label>
+<label>Сторона A, м<input id="qA" type="number" inputmode="decimal" step="0.1" value="12"></label>
+<label>Сторона B, м<input id="qB" type="number" inputmode="decimal" step="0.1" value="10"></label>
+<label>Этажей<select id="qFl"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+<label>Изоляция стен<select id="qWall"></select></label>
+<label>Площадь всех окон и дверей, м²<input id="qWin" type="number" inputmode="decimal" step="0.5" value="30"></label>
+</div>
+<p class="note">Принято: этаж 3 м, однокамерные стеклопакеты, 4 жильца (горячая вода), отопление + охлаждение. Если стены утеплены — пол и кровля тоже считаются утеплёнными.</p>
+</section>
+<aside><div class="plate">
+<div class="hd"><span>Тепловой насос, номинал</span><div class="n" id="qHP">—</div><span>воздух–вода, реверсивный</span></div>
+<dl class="kv" id="qKV"></dl></div>
+<div class="box" style="margin-top:16px"><button type="button" class="pri share" data-r="q">Отправить расчёт</button><p class="note shareMsg"></p></div>
+</aside>
+</div></main>
+
+<main class="band" id="mFc" hidden><div class="wrap qgrid">
+<section class="box"><h2>Фанкоилы по комнатам</h2>
+<div class="fs" style="margin-bottom:12px"><label>Утепление дома<select id="fLev"></select></label></div>
+<label class="note" for="fRooms" style="display:block;margin:0 0 6px">Каждая комната с новой строки: название и размеры (6x5) или площадь (12)</label>
+<textarea id="fRooms" class="rooms">Зал 6x5
+Спальня 4x3,5
+Кухня 12</textarea>
+</section>
+<aside><div class="plate">
+<div class="hd"><span>Всего фанкоилов</span><div class="n" id="fN">—</div><span id="fSub"></span></div>
+<div class="kv" style="display:block"><div class="fcl" id="fList"></div><h2 style="margin:16px 0 6px;font-size:18px">Итого по мощностям</h2><div class="fcl" id="fSum"></div></div></div>
+<div class="box" style="margin-top:16px"><button type="button" class="pri share" data-r="f">Отправить расчёт</button><p class="note shareMsg"></p></div>
+</aside>
+</div></main>
+
+
+<main class="band" id="mRooms" hidden><div class="wrap grid">
 <div>
 <section class="box" aria-labelledby="h-obj">
 <h2 id="h-obj">Объект</h2>
@@ -111,7 +160,7 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 </div>
 </aside>
 </div></main>
-<div class="bar"><div><div style="font-size:13px;opacity:.75">Насос</div><b id="bHP">—</b></div><div><div style="font-size:13px;opacity:.75">Тепло / холод</div><b id="bTot">—</b></div><a href="#sum">Итог ↓</a></div>
+<div class="bar" id="mBar"><div><div style="font-size:13px;opacity:.75">Насос</div><b id="bHP">—</b></div><div><div style="font-size:13px;opacity:.75">Тепло / холод</div><b id="bTot">—</b></div><a href="#sum">Итог ↓</a></div>
 
 <script>{
 const $=id=>document.getElementById(id);
@@ -239,6 +288,55 @@ $("copy").addEventListener("click",async()=>{const t=report(),ta=$("rep");ta.val
  try{await navigator.clipboard.writeText(t);$("copyMsg").textContent="Скопировано. Вставьте в мессенджер.";ta.hidden=true}
  catch(err){ta.hidden=false;ta.focus();ta.select();$("copyMsg").textContent="Выделите текст ниже и скопируйте вручную."}});
 full();
+
+/* ---- Дом целиком и Фанкоилы (как в Telegram-боте) ---- */
+const FC_LEVELS=[["Хорошее утепление",80,60],["Среднее",100,85],["Плохое / без утепления",130,120]];
+const ff=(x,d=1)=>Number.isFinite(x)?x.toLocaleString("ru-RU",{maximumFractionDigits:d,minimumFractionDigits:d}):"—";
+let qs={city:"Ташкент",A:12,B:10,fl:2,wall:4,win:30,lev:1,rooms:"Зал 6x5\nСпальня 4x3,5\nКухня 12",mode:"mQuick"};
+try{qs={...qs,...JSON.parse(localStorage.getItem("hp-quick")||"{}")}}catch(e){}
+const qsave=()=>{try{localStorage.setItem("hp-quick",JSON.stringify(qs))}catch(e){}};
+$("qCity").innerHTML=Object.keys(CITIES).map(c=>`<option>${c}</option>`).join("");
+$("qWall").innerHTML=WALLS.map((w,i)=>`<option value="${i}">${esc(w[0])}</option>`).join("");
+$("fLev").innerHTML=FC_LEVELS.map((l,i)=>`<option value="${i}">${l[0]} (~${l[1]} Вт/м²)</option>`).join("");
+[["qCity","city"],["qA","A"],["qB","B"],["qFl","fl"],["qWall","wall"],["qWin","win"],["fLev","lev"],["fRooms","rooms"]].forEach(([id,k])=>$(id).value=qs[k]);
+function house(){
+ const [tdes,tsum]=CITIES[qs.city]||[-12,40],A=+qs.A||0,B=+qs.B||0,fl=+qs.fl||1;
+ const S1=A*B,S=S1*fl,H=3*fl,V=S1*2.8*fl,per=2*(A+B)*H,win=Math.min(+qs.win||0,per),wall=Math.max(0,per-win);
+ const Uw=WALLS[+qs.wall][1],Uo=2.7,Ur=Uw<=0.6?0.3:1.2,Uf=Uw<=0.6?0.2:0.4,dT=21-tdes,dS=tsum-24;
+ const heat=((Uw*wall+Uo*win)*dT*1.07+(Uf+Ur)*S1*dT+0.34*0.5*V*dT)/1000;
+ const cool=(win*200*0.65+Uw*wall*(dS+5)+Uo*win*dS+Ur*S1*(dS+15)+4*120+S*10+0.34*0.5*V*dS*1.3)/1000;
+ const dhw=1,der=tdes>=-7?0.9:tdes>=-12?0.75:tdes>=-15?0.68:tdes>=-20?0.6:0.5;
+ const need=Math.max((heat+dhw)/der,cool/0.9),hp=HP.find(x=>x>=need)||Math.ceil(need);
+ const pk=Math.max(cool,heat);let n=Math.max(1,Math.floor(S/25+0.5));while(pk/n>10)n++;
+ const fc=FC.find(c=>c>=pk/n-1e-9);
+ return{tdes,tsum,S,heat,cool,dhw,hp,n,fc};
+}
+function parseRooms(t){const out=[];t.split(/[;\n]+|,\s+/).forEach(p=>{p=p.trim();if(!p)return;
+ const nums=(p.match(/\d+(?:[.,]\d+)?/g)||[]).map(x=>parseFloat(x.replace(",",".")));
+ const name=p.replace(/[\d.,xхX×*\s]+$/,"").replace(/^[\s:-]+|[\s:-]+$/g,"")||"Комната "+(out.length+1);
+ const a=nums.length>=2?nums[nums.length-2]*nums[nums.length-1]:nums.length?nums[0]:0;if(a>0)out.push([name.slice(0,30),a])});return out}
+function fcCalc(){const [ ,qc,qh]=FC_LEVELS[+qs.lev],rs=parseRooms(qs.rooms),cnt={};let area=0,kwS=0;
+ const rows=rs.map(([nm,a])=>{const kw=Math.max(a*qc,a*qh)/1000;let u=1;while(kw/u>10)u++;const sz=FC.find(c=>c>=kw/u-1e-9);cnt[sz]=(cnt[sz]||0)+u;area+=a;kwS+=kw;return{nm,a,kw,u,sz}});
+ return{rows,cnt,area,kwS,total:Object.values(cnt).reduce((x,y)=>x+y,0)}}
+function qRender(){
+ const R=house();$("qHP").textContent=R.hp+" кВт";
+ $("qKV").innerHTML=[["Общая площадь",ff(R.S)+" м²"],["Теплопотери",ff(R.heat)+" кВт · "+ff(R.heat*1000/R.S,0)+" Вт/м²"],["Охлаждение",ff(R.cool)+" кВт · "+ff(R.cool*1000/R.S,0)+" Вт/м²"],["Горячая вода",ff(R.dhw)+" кВт"],["Фанкоилы",R.n+" шт. × "+ff(R.fc)+" кВт"],["Зима / лето",R.tdes+" / +"+R.tsum+" °C"]].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join("");
+ const F=fcCalc();$("fN").textContent=F.total+" шт.";$("fSub").textContent=`на ${ff(F.area)} м², нагрузка ${ff(F.kwS)} кВт`;
+ $("fList").innerHTML=F.rows.length?F.rows.map(r=>`<div><span>${esc(r.nm)}, ${ff(r.a)} м² → ${ff(r.kw,2)} кВт</span><b>${r.u>1?r.u+" × ":""}${ff(r.sz)} кВт</b></div>`).join(""):'<div><span>Впишите комнаты слева</span></div>';
+ $("fSum").innerHTML=Object.keys(cnt0(F)).sort((a,b)=>a-b).map(k=>`<div><span>${ff(+k)} кВт</span><b>${F.cnt[k]} шт.</b></div>`).join("");
+ qsave();}
+const cnt0=F=>F.cnt;
+function qReport(){const R=house();return[`Город: ${qs.city} (зима ${R.tdes} °C, лето ${R.tsum} °C)`,`Дом ${ff(+qs.A)} × ${ff(+qs.B)} м, этажей: ${qs.fl}, площадь ${ff(R.S)} м²`,`Стены: ${WALLS[+qs.wall][0]}`,`Окна: ${ff(+qs.win)} м²`,"",`Теплопотери: ${ff(R.heat)} кВт`,`Охлаждение: ${ff(R.cool)} кВт`,`Горячая вода: ${ff(R.dhw)} кВт`,"",`ТЕПЛОВОЙ НАСОС: ${R.hp} кВт (воздух–вода, реверсивный)`,`ФАНКОИЛЫ: ${R.n} шт. × ${ff(R.fc)} кВт`,"","Расчёт предварительный."].join("\n")}
+function fReport(){const F=fcCalc(),[n]=FC_LEVELS[+qs.lev];return[`Фанкоилы — ${n.toLowerCase()}`,"",...F.rows.map(r=>`• ${r.nm}, ${ff(r.a)} м² → ${ff(r.kw,2)} кВт → фанкоил ${r.u>1?r.u+" × ":""}${ff(r.sz)} кВт`),"","Итого:",...Object.keys(F.cnt).sort((a,b)=>a-b).map(k=>`  ${ff(+k)} кВт — ${F.cnt[k]} шт.`),`Всего: ${F.total} шт. на ${ff(F.area)} м²`].join("\n")}
+[["qCity","city"],["qA","A"],["qB","B"],["qFl","fl"],["qWall","wall"],["qWin","win"],["fLev","lev"],["fRooms","rooms"]].forEach(([id,k])=>$(id).addEventListener("input",e=>{qs[k]=e.target.value;qRender()}));
+document.querySelectorAll(".share").forEach(b=>{if(window.Android)b.nextElementSibling.textContent="Откроется выбор: Telegram, WhatsApp, SMS…";
+ b.addEventListener("click",async()=>{const t=b.dataset.r==="q"?qReport():fReport(),msg=b.nextElementSibling;
+ if(window.Android&&window.Android.share){window.Android.share(t);return}
+ try{await navigator.clipboard.writeText(t);msg.textContent="Скопировано. Вставьте в мессенджер."}catch(e){msg.textContent=t}})});
+function setMode(m){qs.mode=m;["mQuick","mFc","mRooms"].forEach(id=>$(id).hidden=id!==m);$("mBar").hidden=m!=="mRooms";
+ document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.m===m));qsave()}
+document.querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b)setMode(b.dataset.m)});
+setMode(["mQuick","mFc","mRooms"].includes(qs.mode)?qs.mode:"mQuick");qRender();
 }</script>
 </body>
 </html>
