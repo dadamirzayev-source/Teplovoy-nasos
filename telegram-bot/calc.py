@@ -107,3 +107,60 @@ def report(o):
         L.append("⚠ Сильный мороз: нужен низкотемпературный насос (EVI) или резервный ТЭН.")
     L += ["", "Расчёт предварительный, мощности сверить с каталогом производителя."]
     return "\n".join(L)
+
+
+# ---------- Быстрый расчёт: дом целиком ----------
+FLOOR_H = 3.0          # высота этажа с перекрытием, м
+FC_AREA = 25           # примерно 1 фанкоил на 25 м²
+
+
+def house(o, A, B, floors, win):
+    """Дом целиком: стороны A и B (м), этажей, площадь всех окон (м²)."""
+    S1 = A * B                     # площадь этажа
+    S = S1 * floors                # общая площадь
+    H = FLOOR_H * floors
+    V = S1 * (FLOOR_H - 0.2) * floors
+    win = min(win, 2 * (A + B) * H)
+    wall = max(0.0, 2 * (A + B) * H - win)
+    Uw, Uo = WALLS[o["wall"]][1], WINS[o["winT"]][1]
+    Ur = 0.3 if Uw <= 0.6 else 1.2          # кровля: утеплена, если утеплены стены
+    Uf = 0.2 if Uw <= 0.6 else 0.4          # пол на грунте
+    dT, dS = o["tin"] - o["tdes"], o["tsum"] - o["tins"]
+    heat = (Uw * wall + Uo * win) * dT * 1.07 + (Uf + Ur) * S1 * dT + 0.34 * o["vent"] * V * dT
+    cool = 0.0
+    if o["mode"] == "hc":
+        cool = (win * 200 * 0.65 + Uw * wall * (dS + 5) + Uo * win * dS + Ur * S1 * (dS + 15)
+                + o["dhw"] * 120 + S * 10 + 0.34 * o["vent"] * V * dS * 1.3)
+    heat, cool = heat / 1000, cool / 1000
+    dhw = o["dhw"] * 0.25
+    t = o["tdes"]
+    der = 1 if o["hpT"] == "gw" else 0.9 if t >= -7 else 0.75 if t >= -12 else 0.68 if t >= -15 else 0.6 if t >= -20 else 0.5
+    need = max((heat + dhw) / der, cool / 0.9)
+    hp = next((x for x in HP if x >= need), -(-need // 1))
+    # фанкоилы: примерно один на 25 м², одинаковые
+    hf = WATER[o["water"]][1]
+    per = max(cool, heat / hf)
+    n = max(1, round(S / FC_AREA))
+    while per / n > FC[-1]:
+        n += 1
+    fc = next(c for c in FC if c >= per / n - 1e-9)
+    return dict(S=S, heat=heat, cool=cool, dhw=dhw, der=der, need=need, hp=hp, n=n, fc=fc)
+
+
+def house_report(o, A, B, floors, win):
+    R = house(o, A, B, floors, win)
+    kind = "грунт–вода" if o["hpT"] == "gw" else "воздух–вода"
+    L = [f"Город: {o['city']} (зима {o['tdes']:g} °C, лето {o['tsum']:g} °C)",
+         f"Дом {f(A)} × {f(B)} м, этажей: {floors}, общая площадь {f(R['S'])} м²",
+         f"Стены: {WALLS[o['wall']][0]}",
+         f"Окна: {f(win)} м², {WINS[o['winT']][0]}", "",
+         f"Теплопотери: {f(R['heat'])} кВт ({f(R['heat'] * 1000 / R['S'], 0)} Вт/м²)"]
+    if o["mode"] == "hc":
+        L.append(f"Теплоприток летом: {f(R['cool'])} кВт ({f(R['cool'] * 1000 / R['S'], 0)} Вт/м²)")
+    L += [f"Горячая вода: {f(R['dhw'])} кВт", "",
+          f"🔥 ТЕПЛОВОЙ НАСОС: {R['hp']:g} кВт ({kind}{', реверсивный' if o['mode'] == 'hc' else ''})",
+          f"🌀 ФАНКОИЛЫ: {R['n']} шт. × {f(R['fc'])} кВт (≈ 1 на {FC_AREA} м²)"]
+    if o["hpT"] == "aw" and o["tdes"] <= -15:
+        L.append("⚠ Сильный мороз: нужен низкотемпературный насос (EVI) или резервный ТЭН.")
+    L += ["", "Быстрый расчёт для оценки. Точный подбор фанкоилов — по комнатам (/rooms)."]
+    return "\n".join(L)

@@ -66,6 +66,8 @@ def send(chat, text, buttons=None):
     api("sendMessage", **p)
 
 
+QMENU = [[("⚡ Новый быстрый расчёт", "m:quick")], [("🏠 Подробно по комнатам", "m:new")]]
+START = [[("⚡ Быстрый расчёт: дом целиком", "m:quick")], [("🏠 Подробно по комнатам", "m:new")]]
 MENU = [[("➕ Добавить комнату", "m:add"), ("📋 Итог", "m:sum")],
         [("↩ Удалить последнюю", "m:undo"), ("🆕 Новый объект", "m:new")]]
 
@@ -80,6 +82,16 @@ def ask(chat, u):
         send(chat, "Город:", chunk([(c, f"s:city:{c}") for c in C.CITIES], 3) + [[("Другой — введу температуры", "s:city:_")]])
     elif st == "temps":
         send(chat, "Напишите расчётные температуры зимой и летом через пробел, например: -15 42")
+    elif st == "qA":
+        send(chat, "Сторона A дома, м (например 12):")
+    elif st == "qB":
+        send(chat, "Сторона B дома, м (например 10):")
+    elif st == "qfl":
+        send(chat, "Сколько этажей?", [[(str(i), f"s:qfl:{i}") for i in range(1, 5)]])
+    elif st == "qwall":
+        send(chat, "Изоляция стен:", [[(n, f"s:qwall:{i}")] for i, (n, _) in enumerate(C.WALLS)])
+    elif st == "qwin":
+        send(chat, "Общая площадь всех окон и наружных дверей, м² (например 30):")
     elif st == "wall":
         send(chat, "Стены дома:", [[(n, f"s:wall:{i}")] for i, (n, _) in enumerate(C.WALLS)])
     elif st == "winT":
@@ -124,12 +136,28 @@ def next_step(chat, u, st, val):
         if val == "_":
             o["city"] = "Другой"; u["step"] = "temps"
         else:
-            o["city"] = val; o["tdes"], o["tsum"] = C.CITIES[val]; u["step"] = "wall"
+            o["city"] = val; o["tdes"], o["tsum"] = C.CITIES[val]; u["step"] = "qA" if u.get("quick") else "wall"
     elif st == "temps":
         a = val.replace(",", ".").split()
         if len(a) != 2:
             return "Нужно два числа, например: -15 42"
-        o["tdes"], o["tsum"] = float(a[0]), float(a[1]); u["step"] = "wall"
+        o["tdes"], o["tsum"] = float(a[0]), float(a[1]); u["step"] = "qA" if u.get("quick") else "wall"
+    elif st in ("qA", "qB", "qwin"):
+        v = num(val)
+        if v <= 0 and st != "qwin":
+            return "Нужно число больше нуля, например 12"
+        u[st] = v
+        u["step"] = {"qA": "qB", "qB": "qfl"}.get(st)
+        if st == "qwin":
+            o["winT"] = 2
+            save()
+            send(chat, C.house_report(o, u["qA"], u["qB"], u["qfl"], v), QMENU)
+            u["step"] = "qdone"; save()
+            return None
+    elif st == "qfl":
+        u["qfl"] = int(num(val)); u["step"] = "qwall"
+    elif st == "qwall":
+        o["wall"] = int(val); u["step"] = "qwin"
     elif st in ("wall", "winT"):
         o[st] = int(val); u["step"] = "winT" if st == "wall" else "mode"
     elif st == "mode":
@@ -176,29 +204,38 @@ def next_step(chat, u, st, val):
     return None
 
 
+def start_quick(chat, u):
+    u["obj"] = C.new_obj(); u["room"] = None; u["quick"] = True; u["step"] = "city"
+    save(); ask(chat, u)
+
+
 def start_obj(chat, u):
-    u["obj"] = C.new_obj(); u["room"] = None; u["step"] = "name"
+    u["obj"] = C.new_obj(); u["room"] = None; u["quick"] = False; u["step"] = "name"
     save(); ask(chat, u)
 
 
 def handle_text(chat, text):
     u = users.setdefault(str(chat), {"step": None, "obj": None, "room": None})
     t = text.strip()
-    if t in ("/start", "/new"):
-        send(chat, "Здравствуйте! Я подберу тепловой насос и фанкоилы по комнатам.\n"
-                   "Команды: /new — новый объект, /result — итог, /undo — удалить последнюю комнату, /help — помощь.")
+    if t == "/start":
+        return send(chat, "Здравствуйте! Я подберу тепловой насос и фанкоилы.\n"
+                          "Быстрый расчёт — 6 вопросов про дом целиком. Подробный — по каждой комнате.\n"
+                          "Команды: /quick — быстрый, /rooms — по комнатам, /result — итог, /undo — удалить комнату.", START)
+    if t == "/quick":
+        return start_quick(chat, u)
+    if t in ("/new", "/rooms"):
         return start_obj(chat, u)
     if t == "/help":
         return send(chat, "Отвечайте на вопросы кнопками или числами. Дробные числа — через запятую или точку.\n"
                           "Расчёт предварительный: мощности фанкоилов и насоса сверяйте с каталогом.")
     if u.get("obj") is None:
-        return start_obj(chat, u)
+        return send(chat, "Выберите расчёт:", START)
     if t == "/result":
         return menu_action(chat, u, "sum")
     if t == "/undo":
         return menu_action(chat, u, "undo")
     st = u.get("step")
-    if st in ("name", "temps", "rname", "size", "win", "dhw"):
+    if st in ("name", "temps", "rname", "size", "win", "dhw", "qA", "qB", "qwin", "qfl"):
         try:
             err = next_step(chat, u, st, t)
         except ValueError:
@@ -207,11 +244,17 @@ def handle_text(chat, text):
             send(chat, err)
     elif st == "menu":
         send(chat, "Выберите действие:", MENU)
+    elif st == "qdone":
+        send(chat, "Выберите:", QMENU)
     else:
         send(chat, "Нажмите одну из кнопок выше 👆")
 
 
 def menu_action(chat, u, a):
+    if a == "quick":
+        return start_quick(chat, u)
+    if a == "new":
+        return start_obj(chat, u)
     o = u["obj"]
     if a == "add":
         u["step"] = "rname"; save(); ask(chat, u)
@@ -234,7 +277,7 @@ def handle_cb(cb):
     api("answerCallbackQuery", callback_query_id=cb["id"])
     u = users.setdefault(str(chat), {"step": None, "obj": None, "room": None})
     parts = cb.get("data", "").split(":", 2)
-    if parts[0] == "m" and u.get("obj"):
+    if parts[0] == "m" and (u.get("obj") or parts[1] in ("quick", "new")):
         return menu_action(chat, u, parts[1])
     if parts[0] == "s" and len(parts) == 3 and u.get("step") == parts[1]:
         # убрать кнопки у отвеченного вопроса
