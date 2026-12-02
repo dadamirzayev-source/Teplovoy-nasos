@@ -221,12 +221,15 @@ def fc_rooms_report(level, rooms, prices):
     for size in sorted(count):
         n = count[size]
         price = float(prices.get(f"{size:.1f}", 0))
-        equip += n * price; pcs += n
         mark = "" if "_user" not in prices or f"{size:.1f}" in prices["_user"] else " (пример)"
         if mark and prices.get("cur") != DEFAULT_PRICES["cur"]:
             price, mark = 0, " (цена не задана!)"
+        equip += n * price; pcs += n
         L.append(f"  {f(size)} кВт × {n} шт. × {m(price)}{mark} = {m(n * price)}")
-    mp = float(prices.get("mount", 0)); mount = pcs * mp
+    mp = float(prices.get("mount", 0))
+    if "_user" in prices and "mount" not in prices["_user"] and prices.get("cur") != DEFAULT_PRICES["cur"]:
+        mp = 0
+    mount = pcs * mp
     L += [f"Фанкоилов: {pcs} шт., площадь {f(total_area)} м², нагрузка {f(sum_kw)} кВт",
           f"Оборудование: {m(equip)}",
           f"Монтаж: {pcs} × {m(mp)} = {m(mount)}",
